@@ -1,0 +1,54 @@
+Fauna
+=====
+
+The code is under the MPL-2.0 (LICENSE). The crates under crates/ and the
+papers under docs/fauna are copied from Foreplay,
+https://github.com/xirtus/Foreplay, at the commit in .foreplay-commit.
+
+Data from others that is part of these files
+--------------------------------------------
+
+BodyParts3D, © The Database Center for Life Science
+licensed under CC Attribution 4.0 International
+  https://creativecommons.org/licenses/by/4.0/legalcode
+  crates/foreplay-people/data/inner_body.fpan is an adaptation of it; the
+  changes are listed in crates/foreplay-people/data/LICENSE-BODYPARTS3D.txt.
+  The insides of apes and monkeys grow from it. Anything that shows them has to
+  carry the first two lines, as the pictures in docs/media do.
+
+Momentum Human Rig (MHR)
+  Copyright Meta Platforms, Inc. and affiliates. Apache-2.0
+  (LICENSES/Apache-2.0.txt, crates/foreplay-people/data/LICENSE-MHR.txt).
+  Source: https://github.com/facebookresearch/MHR
+  Bodies of people in crates/foreplay-people/data; see the README there.
+
+GNM
+  Copyright Google LLC. Apache-2.0
+  (crates/foreplay-people/data/LICENSE-GNM.txt).
+  Source: https://github.com/google/GNM
+  Faces of people in crates/foreplay-people/data; see the README there.
+
+Human Base Meshes, Blender Studio, sculpted by Dan Ulrich. CC0, with thanks.
+  crates/foreplay-people/data/cc0_heads.bin is fitted from them.
+
+AI-SPEAK: Serbian Audio-Visual Facial Animation Dataset
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+  Source: https://zenodo.org/records/20310208
+  crates/foreplay-motion/src/speech.bin was fitted to its face tracking and
+  audio. It holds learned weights only; no recordings are in this repository.
+
+PB2007 and BY2014 acoustic-articulatory datasets (GIPSA-lab, Grenoble)
+  License: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+  Source: https://zenodo.org/records/6390598 and
+  https://zenodo.org/records/154083
+  The tongue in crates/foreplay-motion/src/speech.bin was fitted to them.
+  Learned weights only; no recordings are in this repository.
+
+RAVDESS Facial Landmark Tracking
+  License: CC BY-NC-SA 4.0.
+  Source: https://zenodo.org/records/3255102
+  crates/foreplay-motion/src/feeling.bin holds averages measured on it. No
+  recordings and no tracking data are in this repository.
+
+The free data that the animals were measured on is thanked, with its licences,
+in docs/fauna/guide/README.md. None of those files is in this repository.

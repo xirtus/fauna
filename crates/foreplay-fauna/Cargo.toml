@@ -1,0 +1,20 @@
+[package]
+name = "foreplay-fauna"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MPL-2.0"
+description = "Animals grown from measurements: bones, muscles, coat, and a walk that finds its footing"
+
+[dependencies]
+bevy_math = { workspace = true }
+foreplay-eyes = { path = "../foreplay-eyes" }
+foreplay-motion = { path = "../foreplay-motion" }
+
+[dev-dependencies]
+foreplay-people = { path = "../foreplay-people" }
+image = { workspace = true }
+naga = { version = "30.0.2", features = ["wgsl-in"] }
+
+[lints]
+workspace = true

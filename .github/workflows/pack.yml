@@ -1,0 +1,30 @@
+name: Animals to download
+# Grows every finished animal and puts the files into a release, once a month
+# or by hand.
+on:
+  schedule:
+    - cron: "41 4 1 * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  grow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --locked -p foreplay-fauna --example zoo
+      - run: |
+          zoo=target/release/examples/zoo
+          $zoo | grep -v 'still being worked on' | awk '{print $1}' \
+              | xargs -P 4 -I{} $zoo {} out=files | tee list.txt
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="animals-$(date -u +%Y.%m.%d)"
+          count=$(ls files | wc -l)
+          gh release create "$tag" --target "$GITHUB_SHA" --latest \
+              --title "$count animals, ready to use" \
+              --notes "Every finished animal as one .glb file with skin, bones, eyes and movements. Free to use in any project under the MPL-2.0. Grown from Foreplay $(cut -c1-10 .foreplay-commit)."
+          for f in files/*.glb; do echo "$f"; done | xargs -P 4 -n 8 gh release upload "$tag" --clobber
