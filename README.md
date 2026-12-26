@@ -179,7 +179,7 @@ That is on purpose. We want to morph one species into another, and in the end a 
 
 ## The whole stack
 
-Every one of these stands on its own. They were made to work together, and they meet in Foreplay.
+Each of these does one thing well. They were made to work together, and they meet in Foreplay.
 
 | | What it makes | |
 | --- | --- | --- |
