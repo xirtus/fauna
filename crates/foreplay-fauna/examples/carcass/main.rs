@@ -11,6 +11,8 @@ mod eye;
 mod floor;
 /// The little that fur and floor need of the bird's file.
 mod bugs;
+mod first;
+mod hunt;
 mod macaw;
 mod moving;
 mod scene;

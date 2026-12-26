@@ -9,14 +9,26 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-crates="foreplay-fauna foreplay-eyes foreplay-motion foreplay-people foreplay-anatomy foreplay-skin foreplay-drape"
 from="${1:-}"
 if [ -z "$from" ]; then
     from="$(mktemp -d)/foreplay"
-    git clone -q --depth 1 --filter=blob:none --sparse https://github.com/xirtus/Foreplay "$from"
-    # shellcheck disable=SC2086
-    git -C "$from" sparse-checkout set docs/fauna $(printf 'crates/%s ' $crates)
+    git clone -q --depth 1 --filter=blob:none --no-checkout https://github.com/xirtus/Foreplay "$from"
 fi
+
+# Fauna and every crate of Foreplay that it needs, however far down.
+crates=""
+next="foreplay-fauna"
+while [ -n "$next" ]; do
+    crates="$crates $next"
+    needs=""
+    for crate in $next; do
+        needs="$needs $(git -C "$from" show "HEAD:crates/$crate/Cargo.toml" | sed -nE 's|.*path = "\.\./([a-z0-9-]+)".*|\1|p')"
+    done
+    next=""
+    for crate in $needs; do
+        case " $crates $next " in *" $crate "*) ;; *) next="${next:+$next }$crate" ;; esac
+    done
+done
 
 # Only what git knows there, so that nothing unfinished slips in.
 rm -rf crates docs/fauna
@@ -38,7 +50,8 @@ find crates -name '*.md' -exec sed -i -E \
     echo
     sed -n '/^\[workspace.package\]/,/^$/p' .foreplay.toml
     echo "[workspace.dependencies]"
-    grep -E '^(bevy_math|image) = ' .foreplay.toml
+    cat crates/*/Cargo.toml | sed -nE 's/^([A-Za-z0-9_-]+)( *= *\{.*workspace *= *true.*)/\1/p' | sort -u |
+        while read -r name; do grep -E "^$name = " .foreplay.toml; done
     echo
     sed -n '/^\[workspace.lints.rust\]/,/^$/p;/^\[workspace.lints.clippy\]/,/^$/p' .foreplay.toml
 } > Cargo.toml

@@ -468,7 +468,7 @@ impl Clay {
             .collect();
         let mut cut = cut;
         // A loose one ends round, not cut off.
-        if f.vane.loose > 0.6 && rows > 0 {
+        if f.vane.loose > 0.3 && rows > 0 {
             for i in [0, 2] {
                 let k = rows * 3 + i;
                 cut[k].0 = cut[k].0.lerp(cut[k - 3].0, 0.55);
@@ -525,6 +525,34 @@ impl Clay {
                 self.body.vertices[k].normal = n;
             }
         }
+    }
+
+    /// A lump of flesh made by [`crate::shape::nets`]: `at` gives place, way
+    /// out and colour of each corner.
+    pub(crate) fn lump(
+        &mut self,
+        skin: &crate::shape::Skin,
+        rough: f32,
+        (bones, weights): Held,
+        at: impl Fn(usize) -> (Vec3, Vec3, Vec3),
+    ) {
+        let first = self.body.vertices.len() as u32;
+        self.body.vertices.extend((0..skin.p.len()).map(|k| {
+            let (pos, normal, colour) = at(k);
+            Vertex {
+                pos,
+                normal,
+                colour,
+                rough,
+                hair: 0.0,
+                grain: Vec3::NEG_Y,
+                loose: 0.0,
+                bones,
+                weights,
+            }
+        }));
+        let all = skin.tris.iter().flatten().map(|&k| first + k as u32);
+        self.body.indices.extend(all);
     }
 
     /// How many corners it has so far.
@@ -944,7 +972,7 @@ impl Flight {
 mod tests {
     use super::*;
     use crate::{condor, cormorant, crow, flamingo, frigatebird, griffon, gull, macaw, owl, pelican, tern};
-    use crate::{eagle, seabird::Kind, toucan, vulture};
+    use crate::{eagle, fowl, seabird::Kind, toucan, vulture};
 
     /// Every bird that flies this way, and its body.
     fn all() -> Vec<(&'static str, Flight, Body)> {
@@ -959,6 +987,8 @@ mod tests {
             sea("vulture", &vulture::TURKEY),
             sea("white-backed vulture", &griffon::WHITE_BACKED),
             sea("frigatebird", &frigatebird::MAGNIFICENT),
+            sea("rooster", &fowl::COCK),
+            sea("hen", &crate::hen::HEN),
             ("condor", of(condor::flight), condor::grow()),
             ("crow", of(crow::flight), crow::grow()),
             ("owl", of(owl::flight), owl::grow()),
