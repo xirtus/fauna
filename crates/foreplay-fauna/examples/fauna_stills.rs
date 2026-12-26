@@ -1,13 +1,13 @@
 //! Look at an animal without a graphics card.
 //!
-//! `cargo run --release -p foreplay-fauna --example fauna_stills -- OUT.png buck stand|walk|trot|gallop|turn|spin|start|stop|graze|alert|lie|rise [frames] [side|front|back|top|head|eye|legs|hill|face|profile] [seed] [skin|clay|muscles|bones|organs|game40000]`
+//! `cargo run --release -p foreplay-fauna --example fauna_stills -- OUT.png buck stand|walk|trot|gallop|turn|spin|start|stop|graze|alert|lie|rise|sit|howl|wash [frames] [side|front|back|top|head|eye|legs|hill|face|profile] [seed] [skin|clay|muscles|bones|organs|game40000]`
 //! `clay` is bare and grey: a coat hides what is wrong with a shape.
 
 use bevy_math::{Quat, Vec2, Vec3, vec2, vec3};
 use foreplay_eyes::optics::{EyeLight, OpenStudio, Surroundings};
 use foreplay_eyes::{Eye, EyeRecipe};
 use foreplay_fauna::{
-    Act, AnimalEye, Body, Creature, Effort, Head, Intent, Part, Plan, Pose, Vertex, Walker, bone,
+    Act, AnimalEye, Body, Creature, Effort, Glance, Head, Intent, Part, Plan, Pose, Vertex, Walker, bone,
 };
 
 const SS: usize = 2;
@@ -528,7 +528,7 @@ fn creature(it: &Creature, get: &dyn Fn(usize, &str) -> String) {
     let who = body.eyes.first().map_or(AnimalEye::Mouse, |e| e.who);
     let recipe = EyeRecipe::animal(who, it.seed as u32);
     let eye = Eye::new(recipe.anatomy, &recipe.iris, &recipe.sclera);
-    let (w, h) = if frames > 1 { (430, 400) } else { (1200, 900) };
+    let (w, h) = if frames > 1 && matches!(view.as_str(), "eye" | "face" | "head") { (600, 450) } else if frames > 1 { (430, 400) } else { (1200, 900) };
     let columns = frames.min(4);
     let rows = frames.div_ceil(columns);
     let mut sheet = image::RgbImage::new((w * columns) as u32, (h * rows) as u32);
@@ -842,6 +842,9 @@ fn hunt(get: &dyn Fn(usize, &str) -> String, cat: &Plan, frames: usize) {
             println!("hit at {t:.2} s, {:.1} m/s: {}", hit * 7.0, if falls { "it falls" } else { "it stays up" });
         }
         b.fights(1.0 - (dead - 3.0) / 3.5);
+        if a.holds() {
+            b.held_from(a.at);
+        }
         let mut flees = Intent::STAND;
         flees.alarm = f32::from(u8::from(struck.is_some()));
         if drags && dead > 6.2 {
@@ -947,7 +950,7 @@ fn main() {
     }
     // `gape`: a cat with its jaws wide open.
     let gapes = what == "gape";
-    let plan = if gapes { plan.with_jaws() } else { plan };
+    let plan = if gapes || matches!(what.as_str(), "curl" | "wash" | "stretch" | "howl") || ["JAWS", "EYES"].iter().any(|k| std::env::var_os(k).is_some()) { plan.with_jaws().with_lids() } else { plan };
     let plan = if std::env::var_os("STIFF").is_some() { plan } else { plan.with_toes() };
     // A mouse's paws are lost at a deer's coarseness, so the default follows the size.
     // Nose and lids are lost there as well, where a head is seen from close by.
@@ -987,7 +990,7 @@ fn main() {
         }
         all.body
     });
-    let recipe = EyeRecipe::animal(plan.sight, plan.seed as u32);
+    let recipe = EyeRecipe::animal(body.eyes.first().map_or(plan.sight, |e| e.who), plan.seed as u32);
     let eye = Eye::new(recipe.anatomy, &recipe.iris, &recipe.sclera);
     let hill = view == "hill";
     let ground = move |p: Vec2| {
@@ -1008,6 +1011,7 @@ fn main() {
         "creep" => (0.7, Head::Look(vec3(0.0, 0.5, 40.0))),
         "wait" | "pounce" => (0.0, Head::Look(vec3(0.0, 0.5, 8.0))),
         "leap" => (7.0, Head::Easy),
+        "howl" => (0.0, Head::Howl),
         "alert" => (0.0, Head::Look(vec3(4.0, 1.0, 5.0))),
         _ => (0.0, Head::Easy),
     };
@@ -1065,6 +1069,32 @@ fn main() {
         walker.settle();
         walker.step(0.005, &want, ground);
     }
+    if what == "stretch" {
+        walker = Walker::new(&plan, Vec3::ZERO, 0.0);
+        walker.step(0.005, &Intent::STAND, ground);
+        assert!(walker.stretch(), "{who} does not stretch");
+        // `AT=2.4`: that many seconds into it.
+        let at: f32 = std::env::var("AT").map_or(0.0, |s| s.parse().expect("AT is a number"));
+        for _ in 0..(at / 0.005) as usize {
+            walker.step(0.005, &want, ground);
+        }
+    }
+    if what == "curl" {
+        walker.asleep();
+        for _ in 0..200 {
+            walker.step(0.005, &want, ground);
+        }
+    }
+    if matches!(what.as_str(), "sit" | "howl" | "wash") {
+        if frames == 1 || what != "sit" {
+            walker.seated();
+        }
+        assert!(walker.sit(true), "{who} does not sit");
+        assert!(walker.washes(what == "wash"), "{who} does not wash");
+        for _ in 0..if frames == 1 || what != "sit" { 600 } else { 0 } {
+            walker.step(0.005, &want, ground);
+        }
+    }
     if what == "rise" {
         walker.settle();
         for _ in 0..600 {
@@ -1073,7 +1103,7 @@ fn main() {
         walker.rest(false);
     }
     // Lying down and getting up take as long as they take.
-    let mut takes = frames as f32;
+    let mut takes = if what == "wash" { 6.0 } else if what == "stretch" { 6.4 } else { frames as f32 };
     if frames > 1 && matches!(what.as_str(), "lie" | "rise") {
         let (mut first, to) = (walker.clone(), if lies { 1.0 } else { 0.0 });
         takes = 0.0;
@@ -1092,11 +1122,23 @@ fn main() {
         }
         println!("in {takes:.2} s");
     }
-    let (w, h) = if frames > 1 { (430, 400) } else { (1200, 900) };
+    let (w, h) = if frames > 1 && matches!(view.as_str(), "eye" | "face" | "head") { (600, 450) } else if frames > 1 { (430, 400) } else { (1200, 900) };
     let columns = frames.min(4);
     let rows = frames.div_ceil(columns);
     let mut sheet = image::RgbImage::new((w * columns) as u32, (h * rows) as u32);
+    // `EYES="0 1 0.2 0.1 0 0;..."`: in each picture left and right that far shut, looking that
+    // far to its left and up, brow and fright that far.
+    let eyes: Vec<Glance> = std::env::var("EYES").map_or(Vec::new(), |all| {
+        let glance = |one: &str| {
+            let e: Vec<f32> = one.split(' ').map(|n| n.parse().expect("EYES are six numbers each")).collect();
+            Glance { shut: [e[0], e[1]], looks: vec2(e[2], e[3]), brow: e[4], wide: e[5] }
+        };
+        all.split(';').map(glance).collect()
+    });
     for f in 0..frames {
+        if !eyes.is_empty() {
+            walker.holds_eyes(Some(eyes[f % eyes.len()]));
+        }
         // With all of its tail in the picture, if it has one worth the name.
         let nose = plan.bones[5].tail.z;
         let end = plan.bones.iter().map(|b| b.tail.z).fold(f32::MAX, f32::min);
@@ -1111,6 +1153,12 @@ fn main() {
         // The camera goes round with an animal that turns.
         let turned = Quat::from_rotation_y(walker.yaw);
         let mut camera = match view.as_str() {
+            // From the open side of the ring, and from above.
+            "front" if what == "curl" => {
+                let side = if plan.seed % 2 == 0 { 1.0 } else { -1.0 };
+                let c = c - Vec3::Y * 0.45 * k;
+                Camera::new(c + vec3(3.2 * side, 1.7, 0.6) * k, c, 2.3)
+            }
             "front" => Camera::new(c + vec3(1.7, 0.35, 3.6) * k, c, 1.9),
             // From so far that nothing is foreshortened, to lay over a photograph.
             "flat" => Camera::new(c + vec3(16.0, 0.0, 0.0) * k, c, 8.0),
@@ -1136,9 +1184,12 @@ fn main() {
                 Camera::new(at + from * 4.0 * long, at, 2.9)
             }
             "eye" => {
-                let (at, turn) = body.eyes[0].posed(&body.rest, &walker.pose());
-                let from = turn * vec3(0.0, 0.10, 1.0) + vec3(0.0, 0.0, 0.25);
-                Camera::new(at + from * 0.45 * k, at, 3.4)
+                // (Not from where the ball looks: that moves in its socket.)
+                let (turn, start) = walker.pose().joints[5];
+                let ball = &body.eyes[0];
+                let at = start + turn * (ball.at - plan.bones[5].head);
+                let out = turn * ball.gaze + vec3(0.0, 0.05, 0.25);
+                Camera::new(at + out * 26.0 * ball.radius, at, 5.0)
             }
             "top" => Camera::new(c + turned * vec3(1.2, 4.0, 0.2) * k, c, 2.0),
             // The near forepaw or hind paw, from outside and a little ahead.

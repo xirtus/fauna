@@ -94,8 +94,9 @@ pub fn build(tris: &mut Vec<Tri>, kind: &Kind, body: &Loft, eyes: [Vec3; 2], dee
         c.rod(BONE, IVORY, &rim, |t| {
             1.6 * h * (0.35 + 0.65 * (t * PI).sin())
         });
-        // The gland of salt lies in the brow like a sickle, and its duct runs
+        // The gland of salt, large in those that drink the sea, lies in the brow like a sickle, and its duct runs
         // down into the nostril.
+        let salt = if kind.fowl.is_some() { 0.35 } else { 1.0 };
         let over: Vec<Vec3> = (0..=12)
             .map(|k| {
                 let a = (0.08 + 0.36 * k as f32 / 12.0) * TAU;
@@ -103,7 +104,7 @@ pub fn build(tris: &mut Vec<Tri>, kind: &Kind, body: &Loft, eyes: [Vec3; 2], dee
             })
             .collect();
         c.rod(SOFT, GLAND, &over, |t| {
-            2.9 * h * (0.15 + 0.85 * (t * PI).sin().max(0.0).sqrt())
+            2.9 * salt * h * (0.15 + 0.85 * (t * PI).sin().max(0.0).sqrt())
         });
         c.rod(
             SOFT,
@@ -250,7 +251,7 @@ pub fn build(tris: &mut Vec<Tri>, kind: &Kind, body: &Loft, eyes: [Vec3; 2], dee
         body,
         map: &map,
         k: 0.96 * k,
-        front: 0.86,
+        front: if kind.fowl.is_some() { 1.0 } else { 0.86 },
         wings,
         paddles: wings.is_some(),
         neck: match kind.name {
@@ -266,6 +267,45 @@ pub fn build(tris: &mut Vec<Tri>, kind: &Kind, body: &Loft, eyes: [Vec3; 2], dee
         [kind.legs.hock * flip, sole * flip]
     });
     below(tris, &frame, legs, deep, [false, true]);
+    if kind.fowl.is_some() {
+        // A fowl is bred for its breast: thick slips fill it to the skin, over
+        // the thin fan that a sea bird has there.
+        let mut c = Clay { tris, mm: frame.k };
+        for side in [1.0f32, -1.0] {
+            if deep && side > 0.0 {
+                continue;
+            }
+            for k in 0..15 {
+                let t = k as f32 / 14.0;
+                let a = 104.0 + 92.0 * t;
+                let low = -0.93 + 0.26 * smooth(0.45, 1.0, t);
+                let shade = 0.94 + 0.12 * ((k * 7) % 5) as f32 / 4.0;
+                c.meat(
+                    RED * shade,
+                    &[
+                        frame.at(a, low, 0.05 * side),
+                        frame.at(a * 0.93 + 7.0, 0.80 * low, (0.62 - 0.10 * t) * side),
+                        frame.at(a * 0.62 + 43.0, -0.36 - 0.04 * t, (0.88 - 0.12 * t) * side),
+                        frame.at(112.0 + 7.0 * t, 0.05, 0.78 * side),
+                    ],
+                    13.5 - 3.0 * t,
+                );
+            }
+        }
+    }
+    if kind.fowl.is_some() && deep {
+        // The crop: a sack of the gullet before the breast, a little to its
+        // right, where grain waits and swells.
+        let mid = body.at(chest * 0.99, 2.95).lerp(body.at(chest * 0.99, 0.0), 0.30);
+        let mut c = Clay { tris, mm: 1.0 };
+        c.egg(
+            SOFT,
+            vec3(0.60, 0.33, 0.23),
+            mid + vec3(-5.0, 0.0, 0.0),
+            [vec3(17.0, 0.0, 0.0), vec3(0.0, 15.0, 9.0), vec3(0.0, -10.0, 14.0)],
+            0.05,
+        );
+    }
     for side in [1.0f32, -1.0] {
         let joint = frame.at(102.0, 0.20, 0.60 * side) * frame.k;
         crate::penguin::flipper(tris, kind, body, side, joint);
